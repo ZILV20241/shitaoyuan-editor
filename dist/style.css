@@ -1473,6 +1473,21 @@ dialog::backdrop {
     border-radius: 17px;
   }
 
+  #stats .line strong {
+    font-size: 30px;
+  }
+
+  #stats .line b {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  #stats .tag {
+    padding: 3px 6px;
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
   .legend {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1506,12 +1521,12 @@ dialog::backdrop {
   }
 
   #zones {
-    top: 302px;
+    top: 348px;
     bottom: auto;
     left: 16px;
     z-index: 9;
     width: 232px;
-    max-height: calc(100% - 344px);
+    max-height: calc(100% - 444px);
     border-radius: 17px;
   }
 
@@ -1633,4 +1648,87 @@ aside.card > .row:first-child {
 
 .panel-footer hr {
   margin: 11px 0;
+}
+
+.zone-kicker {
+  margin-bottom: 5px;
+  color: var(--mint);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+#zones h3 {
+  margin: 0 0 6px;
+  color: #f0f8f4;
+  font-size: 16px;
+  letter-spacing: -.01em;
+}
+
+#zones p {
+  margin: 0 0 12px;
+  color: #91a69f;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 10px 0 12px;
+}
+
+.metric-grid > div {
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(210, 236, 228, .08);
+  border-radius: 11px;
+}
+
+.metric-grid b {
+  display: block;
+  color: #f2f9f6;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.metric-grid span {
+  display: block;
+  margin-top: 3px;
+  color: #879c95;
+  font-size: 10px;
+}
+
+.metric-grid.compact {
+  grid-template-columns: 1fr 1fr;
+}
+
+.program-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.program-list span {
+  padding: 5px 8px;
+  color: #b9cbc4;
+  font-size: 10.5px;
+  line-height: 1.2;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 8px;
+}
+
+#results button svg,
+#menu button svg {
+  color: var(--mint);
+}
+
+@media (max-width: 1099px) {
+  #zones {
+    display: none !important;
+  }
 }

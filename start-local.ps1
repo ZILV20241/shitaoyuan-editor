@@ -11,7 +11,7 @@ function Test-Site {
     try {
         $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2
         return $response.StatusCode -eq 200 -and
-            $response.Content -match '<title>世外桃源广场 · 职场编辑器</title>'
+            $response.Content -match '<title>世外桃源广场 · 六区空间规划</title>'
     }
     catch {
         return $false

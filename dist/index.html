@@ -1,32 +1,32 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>世外桃源广场 · 职场编辑器</title>
-<link rel="stylesheet" href="style.css">
+<title>世外桃源广场 · 六区空间规划</title>
+<link rel="stylesheet" href="style.css?v=7">
 <body>
 <header>
-<div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" fill="currentColor"><path d="M20 1 38 10.5 20 20 2 10.5Z" fill="#318977"/><path d="M2 14 18.5 23V39L2 30Z" fill="#10564e"/><path d="M21.5 23 38 14V21L21.5 30Z" fill="#c38c57"/><path d="M21.5 32 38 23V30L21.5 39Z" fill="#318977"/></svg><b>世外桃源广场</b><span>职场编辑器</span></div>
+<div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" fill="currentColor"><path d="M20 1 38 10.5 20 20 2 10.5Z" fill="#318977"/><path d="M2 14 18.5 23V39L2 30Z" fill="#10564e"/><path d="M21.5 23 38 14V21L21.5 30Z" fill="#c38c57"/><path d="M21.5 32 38 23V30L21.5 39Z" fill="#318977"/></svg><b>世外桃源广场</b><span>六区空间规划</span></div>
 <div class="tabs"><button id="three" data-i="cube">三维</button><button id="flat" data-i="flat">平面</button></div>
 <div class="actions"><button id="undo" data-i="undo" title="撤销 Ctrl+Z"></button><button id="redo" data-i="redo" title="重做 Ctrl+Y"></button><i></i><button id="file" data-i="folder">文件</button><button id="save" class="primary" data-i="save">保存方案</button></div>
 </header>
 <main>
 <div id="scene"><canvas id="gl"></canvas><canvas id="overlay"></canvas></div>
-<section id="stats" class="card"><div class="line"><strong id="total"></strong><b>工位</b><span class="tag">试排方案</span></div><div class="legend" id="legend"></div></section>
-<div class="find card"><span data-i="search"></span><input id="search" placeholder="搜索工位、姓名或部门" autocomplete="off"><button data-i="list" id="list" title="工位列表"></button></div>
+<section id="stats" class="card"><div class="line"><strong id="total">111</strong><b>规划座位</b><span class="tag">六区概念方案</span></div><div class="legend" id="legend"></div></section>
+<div class="find card"><span data-i="search"></span><input id="search" placeholder="搜索区域、会议室或空间物件" autocomplete="off"><button data-i="list" id="list" title="空间物件列表"></button></div>
 <div class="card scroll" id="results" hidden></div>
 <div id="quick" class="card"></div>
 <div id="tools" class="card"></div>
 <div id="view"><button id="compass" title="正北朝上" class="card"><b>北</b><svg viewBox="0 0 32 32"><path d="M16 1 25 28 16 22Z" fill="#1f5048"/><path d="M16 1 7 28 16 22Z" fill="#849e98"/></svg></button><div class="card">
 <button id="plus" data-i="plus" title="放大"></button><button id="minus" data-i="minus" title="缩小"></button><button id="fit" data-i="fit" title="适应全图"></button><button id="tag" data-i="tag" title="显示或隐藏标签"></button><button id="help" data-i="help" title="操作帮助"></button></div></div>
 <div id="tip" hidden></div><div id="notice" hidden></div>
-<div id="menu" class="card" hidden></div><div id="zones" class="card scroll" hidden></div>
+<div id="menu" class="card" hidden></div><div id="zones" class="card scroll"></div>
 <aside class="card scroll" hidden></aside>
-<footer><span id="sync">本机自动保存</span><span id="hint">拖动空白旋转 · 右键平移 · 滚轮缩放 · 点击工位编辑</span><span id="scale"></span></footer>
+<footer><span id="sync">本机自动保存</span><span id="hint">拖动空白旋转 · 右键平移 · 滚轮缩放 · 点击空间物件规划</span><span id="scale"></span></footer>
 </main>
 <input type="file" accept=".json" id="upload" hidden>
 <dialog id="dlg"></dialog>
 <script src="three.js"></script>
-<script src="model.js"></script>
-<script src="renderer.js"></script>
-<script src="app.js"></script>
+<script src="model.js?v=3"></script>
+<script src="renderer.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body></html>

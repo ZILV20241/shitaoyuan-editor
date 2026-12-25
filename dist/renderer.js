@@ -1,147 +1,442 @@
 // Ground coordinates are metres. +x east, +z south, y up.
-function makeRenderer(canvas){
- const T=window.T, PI=Math.PI, shapes=FLOOR.shapes;
- let gl,scene,cam,solids=[],fallback,shadow,texture;
- try{
-   gl=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
- }catch(err){ console.info('使用兼容绘制'); }
- const local=document.createElement('canvas');local.width=4096;local.height=1536;
- const ctx=local.getContext('2d');
- const shade=(x,z,w,d,r,a,b)=>{ctx.save();ctx.translate(x,z);ctx.rotate(r);ctx.shadowColor='rgba(36,29,19,'+a+')';ctx.shadowBlur=b*40;ctx.shadowOffsetX=1;ctx.shadowOffsetY=4;ctx.fillStyle='rgba(61,50,34,.18)';ctx.fillRect(-w/2,-d/2,w,d);ctx.restore()};
- function footprint(c,s){c.beginPath(); for(let j=3;j<s.length;j+=2)c.lineTo(s[j],s[j+1]);c.closePath()}
- function shadows(items){
-   ctx.setTransform(40,0,0,40,2048,768);ctx.clearRect(-51.2,-19.2,102.4,38.4);
-   for(let s of shapes)if(s[1]===0&&s[2]>.28){ctx.save();ctx.fillStyle='#2720174d';ctx.shadowColor='#41341e99';ctx.shadowBlur=16;ctx.shadowOffsetY=5;footprint(ctx,s);ctx.fill();ctx.restore()}
-   for(let o of items){
-    let a=o.r*PI/180;
-    if(o.t==='desk'){shade(o.x,o.z,o.w*.97,o.d*.95,a,.61,.25);shade(o.x-Math.sin(a)*(o.d/2+.31),o.z+Math.cos(a)*(o.d/2+.31),.47,.45,a,.62,.21)}
-    else shade(o.x,o.z,o.w*.97,o.d*.95,a,.52,.26)
-   }
-   if(texture)texture.needsUpdate=true
- }
- if(gl){
-  scene=new T.Scene();cam=new T.OrthographicCamera(-1,1,1,-1,.1,600);
-  scene.add(new T.HemisphereLight(0xfffcf7,0xd6cec5,1.86));
-  const sun=new T.DirectionalLight(0xfff9ee,1.75);sun.position.set(-22,46,18);scene.add(sun);
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  let vert=[],colors=[];
-  for(let s of shapes){
-    let [hex,h,depth]=s,c=new T.Color('#'+hex),v=[];
-    for(let j=3;j<s.length;j+=2)v.push([s[j],h,s[j+1]]);
-    let t=v.map(([x,y,z])=>[x,y+depth,z]);
-    function tri(a,b,d){vert.push(...a,...b,...d);for(let k=0;k<3;k++)colors.push(c.r,c.g,c.b)}
-    for(let j=1;j<t.length-1;j++)tri(t[0],t[j+1],t[j]);
-    for(let j=0;j<v.length;j++){let k=(j+1)%v.length;tri(v[j],t[j],t[k]);tri(v[j],t[k],v[k])}
+function makeRenderer(canvas) {
+  const T = window.T;
+  const PI = Math.PI;
+  const zones = FLOOR.zones;
+  const circulation = FLOOR.circulation;
+
+  const shapes = [];
+  for (const path of circulation) {
+    shapes.push([
+      '29433E', -0.12, 0.12,
+      path.x, path.z,
+      path.x + path.w, path.z,
+      path.x + path.w, path.z + path.d,
+      path.x, path.z + path.d
+    ]);
   }
-  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vert,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
-  scene.add(new T.Mesh(g,material));
-  texture=new T.CanvasTexture(local);
-  let sh=new T.Mesh(new T.PlaneGeometry(102.4,38.4),new T.MeshBasicMaterial({transparent:true,map:texture,depthWrite:false}));
-  sh.rotation.x=-PI/2;sh.position.y=.017;scene.add(sh);
-  let mat=new T.MeshLambertMaterial();
-  for(const geo of [new T.BoxGeometry(1,1,1),new T.CylinderGeometry(.5,.42,1,12),new T.SphereGeometry(.5,8,6)]){
-    let mesh=new T.InstancedMesh(geo,mat,24000);mesh.frustumCulled=false;mesh.count=0;solids.push(mesh);scene.add(mesh)
+  for (const zone of zones) {
+    const points = zone.outline.flatMap(([x, z]) => [zone.ox + x, zone.oz + z]);
+    shapes.push([zone.floor, -0.27, 0.27, ...points]);
   }
- }else{
-  fallback=canvas.getContext('2d')
- }
- let dummy=new T.Object3D(),color=new T.Color();
- function update(items,selection,moving){
-  if(!moving)shadows(items);
-  if(!gl)return;
-  for(let m of solids)m.count=0;
-  for(let o of items){
-   let a=o.r*PI/180,c=Math.cos(a),s=Math.sin(a),w=o.w,d=o.d,h=o.h;
-   function part(x,y,z,W,H,D,col,kind=0,turn=0,tilt=0){
-    let mesh=solids[kind];
-    dummy.position.set(o.x+x*c-z*s,y,o.z+x*s+z*c);dummy.scale.set(W,H,D);dummy.rotation.set(0,-a-turn,tilt,'YXZ');dummy.updateMatrix();
-    mesh.setMatrixAt(mesh.count,dummy.matrix);mesh.setColorAt(mesh.count++,color.set(col))
-   }
-   let sel=selection.has(o.id),accent=sel?'#27ae8c':o.status==='故障'?'#d75a45':o.status==='已分配'?'#287e70':o.status==='预留'?'#6887ad':'#6e8177';
-   if(o.t==='desk'){
-    const steel='#465250',dark='#243333',sz=Math.min(1,w/.86),b=d/2+.31;
-    for(let x of [-w*.42,w*.42])part(x,h/2,0,.047,h-.03,d*.81,steel);
-    part(0,h-.045,0,w-.009,.09,d-.008,sel?'#7fe1c3':o.kind==='管理位'?'#b97e4d':'#e1bd91');
-    part(0,h-.15,-d*.41,w-.05,.18,.045,'#b19372');
-    part(0,h+.135,-d/2+.014,w-.012,.32,.025,accent);
-    part(0,h+.045,-d*.18,.19,.045,.13,steel);
-    part(0,h+.18,-d*.18,.035,.28,.035,dark);
-    part(0,h+.33,-d*.18,.51*sz,.30,.056,dark);
-    part(0,h+.33,-d*.18+.031,.475*sz,.263,.009,'#527178');
-    part(0,h+.02,d*.21,.38*sz,.031,.125,dark);
-    part(.29*sz,h+.02,d*.21,.065,.04,.1,steel,2);
-    part(0,.24,b,.064,.45,.064,steel,1);
-    part(0,.455,b,.45,.115,.427,'#394847',1);
-    part(0,.702,b+.196,.45,.478,.076,'#273836');
-    part(0,.76,b+.234,.315,.29,.016,'#3e504d');
-    for(let k of [-1,1]){part(.225*k,.57,b,.034,.197,.17,dark);part(.225*k,.684,b,.053,.046,.227,steel)}
-    for(let j=0;j<3;j++)part(0,.079,b,.478,.044,.041,steel,0,j*PI/3);
-    if(o.status!=='空闲'||sel)part(0,h+.31,-d/2+.014,w-.01,.048,.068,accent)
-   }else if(o.t==='plant'){
-     part(0,h*.19,0,w*.54,h*.38,d*.54,'#f4ecde',1);
-     part(0,h*.39,0,w*.48,.03,d*.48,'#514233',1);
-     for(let j=0;j<13;j++){
-      let u=j*2.4,r=.27*(1-j/16);
-      part(w*r*Math.cos(u),h*(.54+.023*j),d*r*Math.sin(u),w*.245,h*.43,d*.214,['#427250','#6d914d','#87a865','#3e7041'][j%4],2,u,-.96+.06*j)
-     }
-   }else{part(0,h/2,0,w,h,d,o.t==='wall'?'#ded8c8':'#66716b');part(0,h,0,w+.005,.04,d+.005,sel?'#15a285':'#36443f')}
-  }
-  for(let m of solids){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
- }
- let lastW=0,lastH=0;
- function draw(v,items,sel,project){
-   let {W,H,scale,a,e,x,z,ratio}=v;
-   if(gl){
-    if(W*ratio!==lastW||H*ratio!==lastH){gl.setPixelRatio(ratio);gl.setSize(W,H,false); lastW=W*ratio;lastH=H*ratio}
-    let w=W/scale/2,h=H/scale/2;
-    Object.assign(cam,{left:-w,right:w,top:h,bottom:-h});
-    cam.position.set(x+200*Math.sin(a)*Math.cos(e),200*Math.sin(e),z+200*Math.cos(a)*Math.cos(e));
-    cam.up.set(-Math.sin(a)*Math.sin(e),Math.cos(e),-Math.cos(a)*Math.sin(e));cam.lookAt(x,0,z);cam.updateProjectionMatrix();
-    gl.render(scene,cam);return
-   }
-   // Orthographic software path for machines without hardware acceleration.
-   let g=fallback;
-   if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){canvas.width=W*ratio;canvas.height=H*ratio}
-   g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
-   let ca=Math.cos(a),sa=Math.sin(a),se=Math.sin(e),ce=Math.cos(e),q=project(0,0);
-   const all=[],floor=[];
-   function add(col,y,h,pts,base=false){
-    let min=Infinity,max=-Infinity,l=Infinity,r=-Infinity;
-    for(let j=0;j<pts.length;j+=2){let x=pts[j],z=pts[j+1],f=x*sa+z*ca,u=x*ca-z*sa;min=Math.min(min,f);max=Math.max(max,f);l=Math.min(l,u);r=Math.max(r,u)}
-    if(q.x+r*scale<0||q.x+l*scale>W||q.y+(min*se-(h+y)*ce)*scale>H||q.y+(max*se-y*ce)*scale<0)return;
-    (base?floor:all).push([col,y,h,pts,(min+max)/2+(y+h)*.18])
-   }
-   for(let s of shapes)add('#'+s[0],s[1],s[2],s.slice(3),s[1]<.014&&s[1]+s[2]<.02);
-   for(let o of items){
-    let b=o.r*PI/180,c=Math.cos(b),s=Math.sin(b),d=o.d,w=o.w,h=o.h;
-    let u=project(o.x,o.z),delta=scale*(w+d+h+2);if(u.x<-delta||u.x>W+delta||u.y<-delta||u.y>H+delta)continue;
-    function box(x,z,W,D,y,h,col){let pts=[];for(let [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){let X=x+W*i/2,Z=z+D*j/2;pts.push(o.x+c*X-s*Z,o.z+s*X+c*Z)}add(col,y,h,pts)}
-    function ellipse(x,z,W,D,y,h,col,angle=0){
-     let pts=[];for(let i=0;i<12;i++){let a=i*PI/6,l=W*.5*Math.cos(a),u=D*.5*Math.sin(a),X=x+l*Math.cos(angle)-u*Math.sin(angle),Z=z+l*Math.sin(angle)+u*Math.cos(angle);pts.push(o.x+c*X-s*Z,o.z+s*X+c*Z)}add(col,y,h,pts)
+
+  let gl;
+  let scene;
+  let cam;
+  let fallback;
+  let texture;
+  const solids = [];
+
+  try {
+    gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+    if ('outputColorSpace' in gl && T.SRGBColorSpace) gl.outputColorSpace = T.SRGBColorSpace;
+    if ('toneMapping' in gl && T.ACESFilmicToneMapping) {
+      gl.toneMapping = T.ACESFilmicToneMapping;
+      gl.toneMappingExposure = 1.04;
     }
-    if(o.t==='desk'){
-     let m=sel.has(o.id)?'#63d7ae':o.status==='故障'?'#dc6d50':o.status==='已分配'?'#4cae99':o.status==='预留'?'#889cbf':o.kind==='管理位'?'#b67949':'#dfbc93';
-     for(let i of [-1,1])box(i*w*.413,0,.05,d*.8,.01,h-.1,'#515d58')
-     box(0,0,w-.014,d-.008,h-.09,.09,m);box(0,-d*.43,w-.02,.042,h,.26,'#586c65');box(0,-d*.12,Math.min(w*.65,.52),.066,h+.15,.28,'#273837');
-     box(0,d*.25,Math.min(w*.54,.37),.1,h+.01,.025,'#354644');if(scale>30){
-      const z=d/2+.31;
-      ellipse(0,z,.12,.12,.04,.37,'#495352');
-      ellipse(0,z,.46,.42,.39,.1,'#475453');ellipse(0,z+.19,.45,.105,.46,.47,'#273936');
-      for(let k of [-1,1])box(k*.218,z,.035,.23,.45,.21,'#2a3838');
-      ellipse(.289*w,d*.23,.066,.094,h+.01,.035,'#354342');box(0,-d*.12,.06,.045,h,.18,'#354342');
-     }else{box(0,d/2+.3,.42,.41,.27,.2,'#475858');box(0,d/2+.49,.43,.085,.42,.51,'#253737')}
-    }else if(o.t==='plant'){ellipse(0,0,w*.56,d*.56,0,h*.43,'#ede3d3');for(let k=0;k<15;k++)ellipse((.29-.013*k)*w*Math.cos(k*2.4),(.29-.013*k)*d*Math.sin(k*2.4),w*.48,d*.192,h*(.46+k*.032),h*.035,['#52743b','#789758','#345f42','#6a924d'][k%4],k*2.4)}
-    else box(0,0,w,d,0,h,'#63746c')
-   }
-   function polygon(pts,color){g.fillStyle=color;g.beginPath();for(let v of pts)g.lineTo(v.x,v.y);g.closePath();g.fill()}
-   function solid([col,y,h,pts]){
-    let top=[],bottom=[];for(let j=0;j<pts.length;j+=2){let p=project(pts[j],pts[j+1],y+h);top.push(p);bottom.push({x:p.x,y:p.y+h*scale*ce})}
-    if(ce>.01&&h>.035){for(let i=0;i<top.length;i++){let k=(i+1)%top.length,p=top[i],t=top[k];if(t.x>=p.x)continue;let face=[p,t,bottom[k],bottom[i]];polygon(face,col);polygon(face,t.y<p.y?'#19292052':'#19292030')}}
-    polygon(top,col);
-   }
-   floor.forEach(solid);
-   g.save();g.transform(scale*ca,scale*sa*se,-scale*sa,scale*ca*se,q.x,q.y);g.drawImage(local,-51.2,-19.2,102.4,38.4);g.restore();
-   all.sort((a,b)=>a[4]-b[4]).forEach(solid)
- }
- return {update,draw,webgl:!!gl}
+  } catch (error) {
+    console.info('使用兼容绘制');
+  }
+
+  const local = document.createElement('canvas');
+  local.width = 4096;
+  local.height = 2048;
+  const ctx = local.getContext('2d');
+
+  function footprint(context, shape) {
+    context.beginPath();
+    for (let index = 3; index < shape.length; index += 2) context.lineTo(shape[index], shape[index + 1]);
+    context.closePath();
+  }
+
+  function shade(x, z, width, depth, angle, alpha, blur) {
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.rotate(angle);
+    ctx.shadowColor = `rgba(0,10,8,${alpha})`;
+    ctx.shadowBlur = blur * 40;
+    ctx.shadowOffsetX = 1;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.fillRect(-width / 2, -depth / 2, width, depth);
+    ctx.restore();
+  }
+
+  function shadows(items) {
+    ctx.setTransform(40, 0, 0, 40, 2048, 1024);
+    ctx.clearRect(-51.2, -25.6, 102.4, 51.2);
+    for (const shape of shapes) {
+      if (shape[1] === 0 && shape[2] > 0.28) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,.34)';
+        ctx.shadowColor = 'rgba(0,0,0,.55)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        footprint(ctx, shape);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    for (const object of items) {
+      const angle = object.r * PI / 180;
+      const factor = object.t === 'screen' || object.t === 'boothSet' ? 0.88 : 0.68;
+      shade(object.x, object.z, object.w * factor, object.d * factor, angle, 0.62, 0.25);
+    }
+    if (texture) texture.needsUpdate = true;
+  }
+
+  if (gl) {
+    scene = new T.Scene();
+    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 700);
+    scene.add(new T.HemisphereLight(0xffffff, 0x284840, 2.15));
+    const sun = new T.DirectionalLight(0xfff0d5, 2.15);
+    sun.position.set(-28, 52, 20);
+    scene.add(sun);
+    const fill = new T.DirectionalLight(0x86d5c0, 0.72);
+    fill.position.set(32, 22, -30);
+    scene.add(fill);
+
+    const floorMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+    const vertices = [];
+    const colors = [];
+    for (const shape of shapes) {
+      const [hex, y, depth] = shape;
+      const color = new T.Color('#' + hex);
+      const bottom = [];
+      for (let index = 3; index < shape.length; index += 2) bottom.push([shape[index], y, shape[index + 1]]);
+      const top = bottom.map(([x, height, z]) => [x, height + depth, z]);
+      const triangle = (a, b, c) => {
+        vertices.push(...a, ...b, ...c);
+        for (let index = 0; index < 3; index++) colors.push(color.r, color.g, color.b);
+      };
+      for (let index = 1; index < top.length - 1; index++) triangle(top[0], top[index + 1], top[index]);
+      for (let index = 0; index < bottom.length; index++) {
+        const next = (index + 1) % bottom.length;
+        triangle(bottom[index], top[index], top[next]);
+        triangle(bottom[index], top[next], bottom[next]);
+      }
+    }
+    const floorGeometry = new T.BufferGeometry();
+    floorGeometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    floorGeometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    floorGeometry.computeVertexNormals();
+    scene.add(new T.Mesh(floorGeometry, floorMaterial));
+
+    texture = new T.CanvasTexture(local);
+    const shadowPlane = new T.Mesh(
+      new T.PlaneGeometry(102.4, 51.2),
+      new T.MeshBasicMaterial({ transparent: true, map: texture, depthWrite: false })
+    );
+    shadowPlane.rotation.x = -PI / 2;
+    shadowPlane.position.y = 0.025;
+    scene.add(shadowPlane);
+
+    const furnitureMaterial = new T.MeshLambertMaterial();
+    for (const geometry of [
+      new T.BoxGeometry(1, 1, 1),
+      new T.CylinderGeometry(0.5, 0.46, 1, 16),
+      new T.SphereGeometry(0.5, 10, 7)
+    ]) {
+      const mesh = new T.InstancedMesh(geometry, furnitureMaterial, 60000);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      solids.push(mesh);
+      scene.add(mesh);
+    }
+  } else {
+    fallback = canvas.getContext('2d');
+  }
+
+  const dummy = new T.Object3D();
+  const instanceColor = new T.Color();
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+  const palette = {
+    wood: '#d6a15f',
+    woodLight: '#e8c48c',
+    woodDark: '#a66e45',
+    metal: '#3b504a',
+    dark: '#172c28',
+    charcoal: '#223a35',
+    stone: '#8ca39a',
+    fabric: '#397d70',
+    fabricLight: '#62a593',
+    sand: '#d9c3a0',
+    screen: '#16303a',
+    screenGlow: '#52c5aa',
+    white: '#eef3ec'
+  };
+
+  function update(items, selection, moving) {
+    if (!moving) shadows(items);
+    if (!gl) return;
+    for (const mesh of solids) mesh.count = 0;
+
+    for (const object of items) {
+      const angle = object.r * PI / 180;
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const width = object.w;
+      const depth = object.d;
+      const height = object.h;
+      const accent = object.accent || zones.find(zone => zone.id === object.zone)?.accent || '#79cdb4';
+      const selected = selection.has(object.id);
+
+      function part(x, y, z, w, h, d, color, kind = 0, turn = 0, tilt = 0) {
+        const mesh = solids[kind];
+        dummy.position.set(
+          object.x + x * cosine - z * sine,
+          y,
+          object.z + x * sine + z * cosine
+        );
+        dummy.scale.set(w, h, d);
+        dummy.rotation.set(0, -angle - turn, tilt, 'YXZ');
+        dummy.updateMatrix();
+        mesh.setMatrixAt(mesh.count, dummy.matrix);
+        mesh.setColorAt(mesh.count++, instanceColor.set(selected ? palette.screenGlow : color));
+      }
+
+      function chair(x, z, turn = 0, color = palette.dark, scale = 1) {
+        part(x, 0.46, z, 0.46 * scale, 0.1, 0.44 * scale, color, 0, turn);
+        const backX = x - Math.sin(turn) * 0.19;
+        const backZ = z + Math.cos(turn) * 0.19;
+        part(backX, 0.72, backZ, 0.46 * scale, 0.48, 0.085, color, 0, turn);
+        part(x, 0.23, z, 0.06, 0.4, 0.06, palette.metal);
+        part(x, 0.045, z, 0.42, 0.045, 0.42, palette.metal, 1);
+      }
+
+      function monitor(x, z, scale = 1, turn = 0) {
+        part(x, height + 0.02, z, 0.2 * scale, 0.04, 0.13 * scale, palette.metal, 0, turn);
+        part(x, height + 0.16 * scale, z, 0.045, 0.3 * scale, 0.045, palette.dark, 0, turn);
+        part(x, height + 0.31 * scale, z, 0.5 * scale, 0.31 * scale, 0.055, palette.dark, 0, turn);
+        part(x, height + 0.31 * scale, z - 0.032, 0.44 * scale, 0.25 * scale, 0.01, '#3b6470', 0, turn);
+      }
+
+      if (object.t === 'desk') {
+        const legX = width * 0.42;
+        for (const x of [-legX, legX]) part(x, height / 2, 0, 0.055, height - 0.04, depth * 0.78, palette.metal);
+        part(0, height - 0.045, 0, width, 0.09, depth, selected ? palette.screenGlow : palette.woodLight);
+        part(0, height - 0.145, depth * 0.4, width - 0.06, 0.17, 0.045, palette.woodDark);
+        part(0, height + 0.02, -depth * 0.23, 0.38, 0.035, 0.11, palette.dark);
+        monitor(0, -depth * 0.2, 0.84);
+        chair(0, depth / 2 + 0.36, 0, accent);
+        part(0, height - 0.02, -depth / 2 + 0.025, width - 0.035, 0.045, 0.035, accent);
+      } else if (object.t === 'meetingSet') {
+        part(0, height - 0.055, 0, width, 0.1, depth, palette.woodLight);
+        for (const x of [-width * 0.34, width * 0.34]) {
+          part(x, (height - 0.1) / 2, 0, 0.18, height - 0.1, depth * 0.56, palette.metal);
+          part(x, 0.06, 0, 0.55, 0.12, depth * 0.8, palette.dark);
+        }
+        part(0, height + 0.01, 0, width * 0.34, 0.025, 0.1, accent);
+        part(0, height + 0.025, 0, 0.38, 0.025, 0.16, palette.dark);
+        const seats = Math.max(4, object.seats || 6);
+        const perSide = Math.ceil(seats / 2);
+        const usable = Math.max(0.8, width - 0.85);
+        for (let index = 0; index < perSide; index++) {
+          const x = perSide === 1 ? 0 : -usable / 2 + usable * index / (perSide - 1);
+          chair(x, -depth / 2 - 0.35, PI, palette.dark, 0.94);
+          chair(x, depth / 2 + 0.35, 0, palette.dark, 0.94);
+        }
+        if (depth >= 1.75 && seats >= 8) {
+          chair(-width / 2 - 0.36, 0, PI / 2, palette.dark, 0.94);
+          chair(width / 2 + 0.36, 0, -PI / 2, palette.dark, 0.94);
+        }
+      } else if (object.t === 'roundMeetingSet') {
+        const diameter = Math.min(width, depth) * 0.78;
+        part(0, height - 0.06, 0, diameter, 0.1, diameter, palette.woodLight, 1);
+        part(0, (height - 0.08) / 2, 0, 0.3, height - 0.08, 0.3, palette.metal, 1);
+        part(0, 0.055, 0, 0.68, 0.11, 0.68, palette.dark, 1);
+        part(0, height + 0.01, 0, diameter * 0.42, 0.025, 0.1, accent);
+        const seats = Math.max(4, object.seats || 6);
+        const radius = diameter / 2 + 0.36;
+        for (let index = 0; index < seats; index++) {
+          const theta = index * PI * 2 / seats;
+          chair(Math.cos(theta) * radius, Math.sin(theta) * radius, theta - PI / 2, palette.dark, 0.9);
+        }
+      } else if (object.t === 'trainingSet') {
+        const seats = Math.max(6, object.seats || 12);
+        const rows = clamp(Math.round(depth / 1.16), 2, 6);
+        const columns = Math.ceil(seats / rows);
+        const deskSpan = Math.min(width - 0.35, Math.max(1.3, columns * 0.78 + 0.28));
+        const rowGap = rows === 1 ? 0 : (depth - 1.35) / (rows - 1);
+        let shown = 0;
+        for (let row = 0; row < rows; row++) {
+          const z = -depth / 2 + 0.62 + row * rowGap;
+          part(0, height - 0.04, z, deskSpan, 0.075, 0.46, palette.woodLight);
+          for (const x of [-deskSpan * 0.36, deskSpan * 0.36]) {
+            part(x, height / 2, z, 0.075, height - 0.06, 0.35, palette.metal);
+          }
+          const startX = -deskSpan / 2 + (deskSpan - Math.min(columns - 1, seats - shown - 1) * 0.78) / 2;
+          for (let column = 0; column < columns && shown < seats; column++, shown++) {
+            const x = startX + column * 0.78;
+            part(x, height + 0.015, z - 0.08, 0.32, 0.035, 0.12, palette.dark);
+            chair(x, z + 0.39, 0, accent, 0.82);
+          }
+        }
+      } else if (object.t === 'sofaSet') {
+        const sofaWidth = width * 0.82;
+        const sofaDepth = Math.min(depth * 0.58, 1.02);
+        const sofaZ = -depth * 0.19;
+        const fabric = accent;
+        part(0, 0.25, sofaZ, sofaWidth, 0.38, sofaDepth, fabric);
+        part(0, 0.53, sofaZ + sofaDepth * 0.35, sofaWidth, 0.58, 0.18, palette.dark);
+        for (const x of [-sofaWidth / 2, sofaWidth / 2]) part(x, 0.46, sofaZ, 0.16, 0.68, sofaDepth, palette.dark);
+        const cushionCount = 4;
+        for (let index = 0; index < cushionCount; index++) {
+          const x = -sofaWidth * 0.34 + index * sofaWidth * 0.68 / (cushionCount - 1);
+          part(x, 0.47, sofaZ + sofaDepth * 0.31, sofaWidth * 0.17, 0.09, sofaDepth * 0.56, palette.fabricLight);
+        }
+        part(0, 0.42, depth * 0.27, width * 0.46, 0.06, depth * 0.24, palette.woodLight);
+        part(0, 0.22, depth * 0.27, 0.11, 0.38, 0.11, palette.metal, 1);
+        part(0, 0.08, depth * 0.27, width * 0.25, 0.08, depth * 0.16, palette.dark);
+      } else if (object.t === 'receptionSet') {
+        const counterWidth = width * 0.76;
+        part(0, height * 0.46, 0, counterWidth, height * 0.78, 0.72, palette.stone);
+        part(0, height - 0.04, 0, counterWidth + 0.18, 0.1, 0.88, palette.woodLight);
+        part(0, height * 0.56, 0.38, counterWidth * 0.72, height * 0.5, 0.055, accent);
+        part(-counterWidth * 0.25, height + 0.03, -0.05, 0.38, 0.04, 0.15, palette.dark);
+        part(-counterWidth * 0.25, height + 0.2, -0.05, 0.48, 0.31, 0.055, palette.dark);
+        part(-counterWidth * 0.25, height + 0.2, -0.082, 0.42, 0.25, 0.012, '#3b6470');
+        part(counterWidth * 0.33, 0.42, -0.25, 0.52, 0.72, 0.5, palette.dark, 1);
+        part(0, 0.08, 0, counterWidth * 0.9, 0.1, 0.82, palette.dark);
+      } else if (object.t === 'barSet') {
+        part(0, height * 0.5, 0, width, height, depth * 0.7, palette.woodDark);
+        part(0, height - 0.025, 0, width + 0.12, 0.08, depth, palette.woodLight);
+        part(0, height * 0.5, depth * 0.23, width * 0.84, height * 0.72, 0.045, accent);
+        const stoolCount = clamp(object.seats || 4, 2, 6);
+        for (let index = 0; index < stoolCount; index++) {
+          const x = stoolCount === 1 ? 0 : -width * 0.36 + width * 0.72 * index / (stoolCount - 1);
+          part(x, 0.63, depth / 2 + 0.17, 0.38, 0.1, 0.38, palette.dark, 1);
+          part(x, 0.32, depth / 2 + 0.17, 0.065, 0.58, 0.065, palette.metal, 1);
+        }
+      } else if (object.t === 'boothSet') {
+        const podWidth = width / 2 - 0.08;
+        for (const [index, x] of [[0, -width / 4], [1, width / 4]]) {
+          part(x, height / 2, 0, podWidth, height, depth, index ? '#21433d' : '#1c3833');
+          part(x, height - 0.05, 0, podWidth + 0.08, 0.1, depth + 0.08, palette.dark);
+          part(x, height * 0.54, -depth / 2 - 0.012, podWidth * 0.62, height * 0.42, 0.025, '#427c86');
+          part(x, 0.32, 0.08, podWidth * 0.58, 0.18, depth * 0.46, palette.woodLight);
+          part(x, 0.66, 0.26, podWidth * 0.46, 0.54, 0.09, accent);
+          part(x, height + 0.14, 0, podWidth * 0.68, 0.055, 0.1, accent);
+        }
+      } else if (object.t === 'screen' || object.t === 'board') {
+        const isBoard = object.t === 'board';
+        const stand = 0.18;
+        part(0, height * 0.58 + stand, 0, width, height * 0.78, Math.max(0.09, depth), isBoard ? '#e7e7df' : palette.dark);
+        part(0, height * 0.58 + stand, -depth * 0.52, width - 0.14, height * 0.65, 0.018, isBoard ? '#f5f4ed' : palette.screen);
+        part(0, height * 0.58 + stand, -depth * 0.56, width - 0.3, 0.06, 0.012, accent);
+        for (const x of [-width * 0.35, width * 0.35]) {
+          part(x, stand + height * 0.28, 0, 0.08, stand + height * 0.56, 0.1, palette.metal);
+          part(x, 0.055, 0, 0.64, 0.11, 0.42, palette.dark);
+        }
+      } else if (object.t === 'cabinet') {
+        part(0, height / 2, 0, width, height, depth, '#405c55');
+        part(0, height - 0.035, 0, width + 0.04, 0.07, depth + 0.05, palette.woodLight);
+        const doors = Math.max(2, Math.round(width / 0.75));
+        for (let index = 0; index < doors; index++) {
+          const x = -width / 2 + width * (index + 0.5) / doors;
+          part(x, height * 0.52, -depth / 2 - 0.026, width / doors - 0.045, height * 0.78, 0.035, '#56746b');
+          part(x + width / doors * 0.32, height * 0.57, -depth / 2 - 0.052, 0.025, 0.16, 0.025, accent);
+        }
+      } else if (object.t === 'plant') {
+        part(0, height * 0.18, 0, width * 0.56, height * 0.36, depth * 0.56, '#e8e3d5', 1);
+        part(0, height * 0.37, 0, width * 0.48, 0.035, depth * 0.48, '#4e4033', 1);
+        const colors = ['#426f50', '#65884f', '#7b9c61', '#3b6847'];
+        for (let index = 0; index < 14; index++) {
+          const theta = index * 2.4;
+          const radius = 0.27 * (1 - index / 18);
+          part(
+            width * radius * Math.cos(theta),
+            height * (0.53 + index * 0.023),
+            depth * radius * Math.sin(theta),
+            width * 0.25,
+            height * 0.42,
+            depth * 0.21,
+            colors[index % colors.length],
+            2,
+            theta,
+            -0.95 + index * 0.06
+          );
+        }
+      } else {
+        part(0, height / 2, 0, width, height, depth, '#6c827a');
+        part(0, height + 0.02, 0, width + 0.03, 0.06, depth + 0.03, accent);
+      }
+
+      if (selected) {
+        part(0, 0.06, 0, width + 0.18, 0.035, depth + 0.18, palette.screenGlow);
+      }
+    }
+
+    for (const mesh of solids) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  let lastWidth = 0;
+  let lastHeight = 0;
+
+  function draw(view, items, selection, project) {
+    const { W, H, scale, a, e, x, z, ratio } = view;
+    if (gl) {
+      if (W * ratio !== lastWidth || H * ratio !== lastHeight) {
+        gl.setPixelRatio(ratio);
+        gl.setSize(W, H, false);
+        lastWidth = W * ratio;
+        lastHeight = H * ratio;
+      }
+      const halfWidth = W / scale / 2;
+      const halfHeight = H / scale / 2;
+      Object.assign(cam, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
+      cam.position.set(
+        x + 200 * Math.sin(a) * Math.cos(e),
+        200 * Math.sin(e),
+        z + 200 * Math.cos(a) * Math.cos(e)
+      );
+      cam.up.set(-Math.sin(a) * Math.sin(e), Math.cos(e), -Math.cos(a) * Math.sin(e));
+      cam.lookAt(x, 0, z);
+      cam.updateProjectionMatrix();
+      gl.render(scene, cam);
+      return;
+    }
+
+    if (!fallback) return;
+    const context = fallback;
+    if (canvas.width !== Math.round(W * ratio) || canvas.height !== Math.round(H * ratio)) {
+      canvas.width = W * ratio;
+      canvas.height = H * ratio;
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, W, H);
+    const polygon = (points, color) => {
+      context.fillStyle = color;
+      context.beginPath();
+      for (const point of points) context.lineTo(point.x, point.y);
+      context.closePath();
+      context.fill();
+    };
+    for (const shape of shapes) {
+      const points = [];
+      for (let index = 3; index < shape.length; index += 2) points.push(project(shape[index], shape[index + 1], shape[1] + shape[2]));
+      polygon(points, '#' + shape[0]);
+    }
+    for (const object of items) {
+      const angle = object.r * PI / 180;
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const points = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+        const lx = i * object.w / 2;
+        const lz = j * object.d / 2;
+        return project(
+          object.x + lx * cosine - lz * sine,
+          object.z + lx * sine + lz * cosine,
+          object.t === 'plant' ? object.h * 0.45 : object.h
+        );
+      });
+      polygon(points, selection.has(object.id) ? '#65d8b8' : object.accent || '#b99768');
+    }
+  }
+
+  return { update, draw, webgl: !!gl };
 }
