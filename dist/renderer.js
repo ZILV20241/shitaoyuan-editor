@@ -8,7 +8,7 @@ function makeRenderer(canvas) {
   const shapes = [];
   for (const path of circulation) {
     shapes.push([
-      '29433E', -0.12, 0.12,
+      'D5DCD7', -0.09, 0.09,
       path.x, path.z,
       path.x + path.w, path.z,
       path.x + path.w, path.z + path.d,

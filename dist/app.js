@@ -58,12 +58,12 @@
   };
 
   const initialObjects = () => JSON.parse(JSON.stringify(FLOOR.objects));
-  const storageKey = 'taoyuan-spatial-studio-v3';
+  const storageKey = 'taoyuan-spatial-studio-v4';
   let items = initialObjects();
   let restored = false;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    if (saved?.version === 3 && Array.isArray(saved.objects) && saved.objects.every(item => item && typeNames[item.t])) {
+    if (saved?.version === 4 && Array.isArray(saved.objects) && saved.objects.every(item => item && typeNames[item.t])) {
       items = saved.objects;
       restored = true;
     }
@@ -77,7 +77,7 @@
   let picked = new Set();
   let activeZone = 'ALL';
   let mode = 'choose';
-  let cameraFlat = false;
+  let cameraFlat = true;
   let labels = true;
   let hover = null;
   let ghost = null;
@@ -94,7 +94,7 @@
   const typeName = item => typeNames[item.t] || '空间物件';
   const zoneName = id => zoneById[id] ? `${id} · ${zoneById[id].name}` : '公共区域';
 
-  const view = { x: 0, z: 0, a: -0.34, e: 0.93, scale: 14, base: 14, W: 0, H: 0, ratio: 1 };
+  const view = { x: 0, z: 0, a: 0, e: Math.PI / 2, scale: 14, base: 14, W: 0, H: 0, ratio: 1 };
   const canvas = el('overlay');
   const context = canvas.getContext('2d');
   const renderer = makeRenderer(el('gl'));
@@ -214,6 +214,7 @@
 
   function setFlat(isFlat) {
     cameraFlat = isFlat;
+    document.body.classList.toggle('flat-mode', isFlat);
     view.a = isFlat ? 0 : -0.34;
     view.e = isFlat ? Math.PI / 2 : 0.93;
     el('flat').classList.toggle('active', isFlat);
@@ -297,6 +298,7 @@
     const seats = items.filter(item => item.zone === zone.id).reduce((sum, item) => sum + (Number(item.seats) || 0), 0);
     const active = activeZone === zone.id;
     const compact = view.W < 680;
+    const light = cameraFlat;
     const width = compact ? 142 : active ? 184 : 164;
     const height = compact ? 34 : 52;
     const codeWidth = zone.id.includes('-') ? 42 : 35;
@@ -309,10 +311,12 @@
     context.shadowOffsetY = 5;
     context.beginPath();
     context.roundRect(x, y, width, height, compact ? 11 : 13);
-    context.fillStyle = active ? 'rgba(16,40,35,.98)' : 'rgba(11,29,25,.92)';
+    context.fillStyle = light
+      ? active ? 'rgba(255,255,252,.99)' : 'rgba(249,251,248,.96)'
+      : active ? 'rgba(16,40,35,.98)' : 'rgba(11,29,25,.92)';
     context.fill();
     context.shadowColor = 'transparent';
-    context.strokeStyle = active ? zone.accent : 'rgba(215,238,230,.16)';
+    context.strokeStyle = active ? zone.accent : light ? 'rgba(30,67,57,.18)' : 'rgba(215,238,230,.16)';
     context.lineWidth = active ? 1.7 : 1;
     context.stroke();
     if (compact) {
@@ -326,7 +330,7 @@
       context.textBaseline = 'middle';
       context.fillText(zone.id.replace('-A', 'A').replace('-B', 'B'), x + 8 + codeWidth / 2, y + 17.5);
       context.textAlign = 'left';
-      context.fillStyle = '#f2f8f5';
+      context.fillStyle = light ? '#203b34' : '#f2f8f5';
       context.font = '680 11px "Segoe UI Variable Text","Microsoft YaHei UI",sans-serif';
       context.fillText(zone.name, nameX, y + 17.5);
       context.strokeStyle = zone.accent;
@@ -353,10 +357,10 @@
     context.textBaseline = 'middle';
     context.fillText(zone.id.replace('-A', 'A').replace('-B', 'B'), x + 10 + codeWidth / 2, y + 21.5);
     context.textAlign = 'left';
-    context.fillStyle = '#f2f8f5';
+    context.fillStyle = light ? '#203b34' : '#f2f8f5';
     context.font = '700 13px "Segoe UI Variable Text","Microsoft YaHei UI",sans-serif';
     context.fillText(zone.name, nameX, y + 17);
-    context.fillStyle = '#9db1aa';
+    context.fillStyle = light ? '#71847d' : '#9db1aa';
     context.font = '500 10.5px "Segoe UI Variable Text","Microsoft YaHei UI",sans-serif';
     context.fillText(zone.theme, nameX, y + 34);
     context.fillStyle = zone.accent;
@@ -430,7 +434,7 @@
 
   function save(show = false) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 3, objects: items }));
+      localStorage.setItem(storageKey, JSON.stringify({ version: 4, objects: items }));
       el('sync').textContent = `已保存到本机 ${new Date().toTimeString().slice(0, 5)}`;
       if (show) tell('方案已保存到本机，可在“文件”中导出备份');
       return true;
@@ -819,7 +823,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
-  const exportJSON = () => download(JSON.stringify({ project: '世外桃源广场', version: 3, objects: items }, null, 2), '空间规划方案.json', 'application/json');
+  const exportJSON = () => download(JSON.stringify({ project: '世外桃源广场', version: 4, objects: items }, null, 2), '空间规划方案.json', 'application/json');
   const exportCSV = () => {
     const safe = value => `"${String(value ?? '').replace(/^([\s]*[=+@-])/, "'$1").replaceAll('"', '""')}"`;
     const rows = items.map(item => [
@@ -893,7 +897,7 @@
     try {
       if (file.size > 5_000_000) throw new Error();
       const imported = JSON.parse(await file.text());
-      if (imported.project !== '世外桃源广场' || imported.version !== 3 || !Array.isArray(imported.objects)) throw new Error();
+      if (imported.project !== '世外桃源广场' || imported.version !== 4 || !Array.isArray(imported.objects)) throw new Error();
       if (!imported.objects.every(item => item && typeNames[item.t] && typeof item.x === 'number' && typeof item.z === 'number')) throw new Error();
       const before = state();
       items = imported.objects;
@@ -902,7 +906,7 @@
       commit(before, '方案已导入，可继续编辑');
       fit('ALL');
     } catch (error) {
-      tell('无法读取，请使用本系统导出的 v3 JSON 方案');
+      tell('无法读取，请使用本系统导出的 v4 JSON 方案');
     }
   };
 
@@ -1148,6 +1152,10 @@
 
   updateOverview();
   setTool('choose');
-  fit('ALL');
+  setFlat(true);
+  setTimeout(() => {
+    resize();
+    draw(true);
+  }, 320);
   if (restored) el('sync').textContent = '已恢复本机方案';
 })();
