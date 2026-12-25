@@ -58,12 +58,12 @@
   };
 
   const initialObjects = () => JSON.parse(JSON.stringify(FLOOR.objects));
-  const storageKey = 'taoyuan-spatial-studio-v4';
+  const storageKey = 'taoyuan-spatial-studio-v5';
   let items = initialObjects();
   let restored = false;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    if (saved?.version === 4 && Array.isArray(saved.objects) && saved.objects.every(item => item && typeNames[item.t])) {
+    if (saved?.version === 5 && Array.isArray(saved.objects) && saved.objects.every(item => item && typeNames[item.t])) {
       items = saved.objects;
       restored = true;
     }
@@ -293,6 +293,45 @@
     context.restore();
   }
 
+  function drawPinLabel(object) {
+    const anchor = projected(object.x, object.z, 0);
+    const x = anchor.x;
+    const y = anchor.y + (Number(object.pinDy) || -28);
+    const light = cameraFlat;
+    context.save();
+    context.font = '680 11px "Segoe UI Variable Text","Microsoft YaHei UI",sans-serif';
+    const width = context.measureText(object.pin).width + 20;
+    const height = 25;
+    context.strokeStyle = object.accent;
+    context.globalAlpha = 0.72;
+    context.lineWidth = 1.1;
+    context.beginPath();
+    context.moveTo(anchor.x, anchor.y);
+    context.lineTo(x, y < anchor.y ? y + height / 2 : y - height / 2);
+    context.stroke();
+    context.globalAlpha = 1;
+    context.shadowColor = light ? 'rgba(31,59,51,.15)' : 'rgba(0,0,0,.45)';
+    context.shadowBlur = 10;
+    context.shadowOffsetY = 3;
+    context.beginPath();
+    context.roundRect(x - width / 2, y - height / 2, width, height, 8);
+    context.fillStyle = light ? 'rgba(255,255,252,.97)' : 'rgba(12,31,27,.96)';
+    context.fill();
+    context.shadowColor = 'transparent';
+    context.strokeStyle = object.accent;
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = light ? '#24423a' : '#eff8f4';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(object.pin, x, y + 0.5);
+    context.fillStyle = object.accent;
+    context.beginPath();
+    context.arc(anchor.x, anchor.y, 2.6, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
   function drawZoneBadge(zone) {
     const point = projected(zone.ox + zone.label[0], zone.oz + zone.label[1], 0.2);
     const seats = items.filter(item => item.zone === zone.id).reduce((sum, item) => sum + (Number(item.seats) || 0), 0);
@@ -383,6 +422,11 @@
   function paint() {
     context.clearRect(0, 0, view.W, view.H);
     if (labels) FLOOR.zones.forEach(drawZoneBadge);
+    if (labels) {
+      items
+        .filter(object => object.pin && !picked.has(object.id) && (view.W >= 680 || activeZone === object.zone || view.scale > 24))
+        .forEach(drawPinLabel);
+    }
 
     for (const object of selected()) {
       roundedPath(projectedRectangle(object, 0.12, 0.12), '#84e4c6', 'rgba(102,218,184,.09)', 2);
@@ -434,7 +478,7 @@
 
   function save(show = false) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 4, objects: items }));
+      localStorage.setItem(storageKey, JSON.stringify({ version: 5, objects: items }));
       el('sync').textContent = `已保存到本机 ${new Date().toTimeString().slice(0, 5)}`;
       if (show) tell('方案已保存到本机，可在“文件”中导出备份');
       return true;
@@ -443,6 +487,17 @@
       tell('本机存储失败，请导出 JSON 备份');
       return false;
     }
+  }
+
+  function focusPinned(zoneId, pin) {
+    const object = items.find(item => item.zone === zoneId && item.pin === pin);
+    if (!object) return;
+    setTool('choose');
+    select([object.id]);
+    view.x = object.x;
+    view.z = object.z;
+    view.scale = Math.max(view.scale, Math.min(58, view.base * 2.75));
+    draw(true);
   }
 
   function updateOverview() {
@@ -482,7 +537,15 @@
           <div><b>${zone.area}</b><span>面积 ㎡</span></div>
           <div><b>${zoneSeats}</b><span>规划座位</span></div>
         </div>
-        <div class="program-list">${zone.program.map(name => `<span style="--accent:${zone.accent}">${name}</span>`).join('')}</div>`;
+        <div class="program-list">${zone.program.map(name => {
+          const pin = name === '20 人培训室' ? '培训室' : name === '8 人会议室' ? '会议室' : items.some(item => item.zone === zone.id && item.pin === name) ? name : '';
+          return pin
+            ? `<button type="button" data-pin="${pin}" style="--accent:${zone.accent}">${name}</button>`
+            : `<span style="--accent:${zone.accent}">${name}</span>`;
+        }).join('')}</div>`;
+      zonesPanel.querySelectorAll('[data-pin]').forEach(button => {
+        button.onclick = () => focusPinned(zone.id, button.dataset.pin);
+      });
     }
   }
 
@@ -823,7 +886,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
-  const exportJSON = () => download(JSON.stringify({ project: '世外桃源广场', version: 4, objects: items }, null, 2), '空间规划方案.json', 'application/json');
+  const exportJSON = () => download(JSON.stringify({ project: '世外桃源广场', version: 5, objects: items }, null, 2), '空间规划方案.json', 'application/json');
   const exportCSV = () => {
     const safe = value => `"${String(value ?? '').replace(/^([\s]*[=+@-])/, "'$1").replaceAll('"', '""')}"`;
     const rows = items.map(item => [
@@ -897,7 +960,7 @@
     try {
       if (file.size > 5_000_000) throw new Error();
       const imported = JSON.parse(await file.text());
-      if (imported.project !== '世外桃源广场' || imported.version !== 4 || !Array.isArray(imported.objects)) throw new Error();
+      if (imported.project !== '世外桃源广场' || imported.version !== 5 || !Array.isArray(imported.objects)) throw new Error();
       if (!imported.objects.every(item => item && typeNames[item.t] && typeof item.x === 'number' && typeof item.z === 'number')) throw new Error();
       const before = state();
       items = imported.objects;
@@ -906,7 +969,7 @@
       commit(before, '方案已导入，可继续编辑');
       fit('ALL');
     } catch (error) {
-      tell('无法读取，请使用本系统导出的 v4 JSON 方案');
+      tell('无法读取，请使用本系统导出的 v5 JSON 方案');
     }
   };
 

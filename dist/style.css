@@ -1712,7 +1712,9 @@ aside.card > .row:first-child {
   gap: 6px;
 }
 
-.program-list span {
+.program-list span,
+.program-list button {
+  height: auto;
   padding: 5px 8px;
   color: #b9cbc4;
   font-size: 10.5px;
@@ -1720,6 +1722,16 @@ aside.card > .row:first-child {
   background: rgba(255, 255, 255, .035);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: 8px;
+}
+
+.program-list button {
+  cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+
+.program-list button:hover {
+  color: #f1faf6;
+  background: rgba(108, 198, 170, .14);
 }
 
 #results button svg,
@@ -1898,9 +1910,16 @@ body.flat-mode .metric-grid span {
   color: #74857f;
 }
 
-body.flat-mode .program-list span {
+body.flat-mode .program-list span,
+body.flat-mode .program-list button {
   color: #405b53;
   background: #f4f6f2;
+}
+
+body.flat-mode .program-list button:hover {
+  color: #16483e;
+  background: #e6f0eb;
+  border-color: rgba(32, 120, 99, .35);
 }
 
 body.flat-mode #view .card,
@@ -1930,6 +1949,10 @@ body.flat-mode footer {
 
 body.flat-mode aside.card {
   background: rgba(255, 255, 252, .97);
+}
+
+body.flat-mode .panel-footer {
+  background: linear-gradient(to bottom, rgba(255, 255, 252, 0), rgba(255, 255, 252, .99) 9px);
 }
 
 body.flat-mode .row button {
