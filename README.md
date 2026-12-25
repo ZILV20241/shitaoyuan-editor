@@ -39,6 +39,7 @@ python -m http.server 4173 --bind 127.0.0.1 --directory dist
 
 ## 文件结构
 
+- `reference/layouts/`：用户提供的 7 张尺寸表、现场图纸、功能标注和目标效果参考，原始文件校验值与优化说明见该目录 `INDEX.md`。
 - `dist/index.html`：页面入口。
 - `dist/model.js`：六个区域的尺寸、功能分区、工位与家具布置。
 - `dist/renderer.js`：标准工位、会议桌、培训桌椅、前台、用餐桌等程序化模型。
